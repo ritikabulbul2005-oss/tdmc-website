@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TDMC Admin — Teacher & Office Panel</title>
+<style>
+:root{--ink:#1e2a3a;--blue:#2b8be6;--orange:#f5821f;--green:#63b93a;--line:#e8e0d0;--cream:#fff4de}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#fffdf7;color:var(--ink);line-height:1.6;padding:24px;max-width:1000px;margin:0 auto}
+h1{font-size:1.5rem;margin-bottom:4px}
+h2{font-size:1.1rem;margin:26px 0 10px;border-bottom:3px solid var(--orange);display:inline-block;padding-bottom:3px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:10px;box-shadow:0 4px 14px rgba(30,42,58,.07)}
+label{display:block;font-weight:700;font-size:.85rem;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:9px 11px;border:2px solid var(--line);border-radius:8px;font:inherit}
+button{margin-top:12px;background:var(--orange);color:#fff;border:none;border-radius:8px;padding:10px 20px;font-weight:700;cursor:pointer}
+button:hover{opacity:.9}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.9rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--ink);color:#fff}
+.ok{color:var(--green);font-weight:700}.err{color:#c0392b;font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+a{color:var(--blue)}
+small{color:#66748a}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>🏫 TDMC Admin Panel</h1>
+<small>For teachers & office staff — post assignments, publish notices, view submissions and admission enquiries.</small>
+
+<div class="card">
+  <label for="key">Admin key</label>
+  <input id="key" type="password" placeholder="Enter the admin key (set in ADMIN_KEY)">
+  <button onclick="loadAll()">Unlock panel</button>
+  <span id="authMsg"></span>
+</div>
+
+<div id="panel" style="display:none">
+  <h2>➕ Post a new assignment</h2>
+  <div class="card">
+    <div class="row">
+      <div><label>Class</label>
+        <select id="aClass"><option>VI-A</option><option>VII-A</option><option>VIII-A</option><option>IX-A</option><option>X-A</option><option>XI-Sci</option><option>XII-Sci</option></select></div>
+      <div><label>Subject</label><input id="aSub" placeholder="e.g. Mathematics"></div>
+    </div>
+    <label>Title</label><input id="aTitle" placeholder="e.g. Worksheet: Fractions (Ch. 7)">
+    <label>Description</label><textarea id="aDesc" rows="2"></textarea>
+    <label>Due date</label><input id="aDue" type="date">
+    <button onclick="addAssignment()">Post assignment</button> <span id="aMsg"></span>
+  </div>
+
+  <h2>📣 Publish a notice</h2>
+  <div class="card">
+    <div class="row">
+      <div><label>Day (e.g. 05)</label><input id="nDay" maxlength="2"></div>
+      <div><label>Month (e.g. SEP)</label><input id="nMon" maxlength="3"></div>
+    </div>
+    <label>Title</label><input id="nTitle">
+    <label>Details</label><textarea id="nBody" rows="2"></textarea>
+    <label>Tag (optional: NEW / IMPORTANT)</label><input id="nTag">
+    <button onclick="addNotice()">Publish notice</button> <span id="nMsg"></span>
+  </div>
+
+  <h2>🧑‍🎓 Student records (attendance · fees · marks · PIN)</h2>
+  <div class="card">
+    <div class="row">
+      <div><label>Registration number</label><input id="srReg" placeholder="TDMC/2026/0154" style="text-transform:uppercase"></div>
+      <div><label>&nbsp;</label><small>All entries below post against this registration number.</small></div>
+    </div>
+
+    <h3 style="margin-top:14px;font-size:.95rem">Attendance (monthly)</h3>
+    <div class="row">
+      <div><label>Month (YYYY-MM)</label><input id="atMonth" placeholder="2026-07"></div>
+      <div><label>Working days / Present days</label><div style="display:flex;gap:8px"><input id="atWd" type="number" placeholder="24"><input id="atPd" type="number" placeholder="22"></div></div>
+    </div>
+    <button onclick="postRec('/api/admin/attendance',{month:v('atMonth'),working_days:v('atWd'),present_days:v('atPd')},'atMsg')">Save attendance</button> <span id="atMsg"></span>
+
+    <h3 style="margin-top:18px;font-size:.95rem">Fee entry</h3>
+    <div class="row">
+      <div><label>Item</label><input id="feItem" placeholder="Q2 Tuition (Jul-Sep)"></div>
+      <div><label>Amount (₹) / Due date</label><div style="display:flex;gap:8px"><input id="feAmt" type="number" placeholder="7500"><input id="feDue" type="date"></div></div>
+    </div>
+    <div class="row">
+      <div><label>Status</label><select id="feSt"><option>Pending</option><option>Paid</option></select></div>
+      <div><label>Paid on (if paid)</label><input id="fePaid" type="date"></div>
+    </div>
+    <button onclick="postRec('/api/admin/fees',{item:v('feItem'),amount:v('feAmt'),due_date:v('feDue'),status:v('feSt'),paid_on:v('fePaid')},'feMsg')">Save fee entry</button> <span id="feMsg"></span>
+
+    <h3 style="margin-top:18px;font-size:.95rem">Marks entry</h3>
+    <div class="row">
+      <div><label>Exam / Subject</label><div style="display:flex;gap:8px"><input id="mkExam" placeholder="PT-1"><input id="mkSub" placeholder="Mathematics"></div></div>
+      <div><label>Marks / Max marks</label><div style="display:flex;gap:8px"><input id="mkGot" type="number" placeholder="38"><input id="mkMax" type="number" placeholder="40"></div></div>
+    </div>
+    <button onclick="postRec('/api/admin/marks',{exam:v('mkExam'),subject:v('mkSub'),marks:v('mkGot'),max_marks:v('mkMax')},'mkMsg')">Save marks</button> <span id="mkMsg"></span>
+
+    <h3 style="margin-top:18px;font-size:.95rem">Student account / Portal PIN</h3>
+    <div class="row">
+      <div><label>Name / Class</label><div style="display:flex;gap:8px"><input id="spName" placeholder="Aarav Singh"><input id="spClass" placeholder="X-A"></div></div>
+      <div><label>Portal PIN</label><input id="spPin" placeholder="4-digit PIN"></div>
+    </div>
+    <button onclick="postRec('/api/admin/student',{name:v('spName'),class:v('spClass'),pin:v('spPin')},'spMsg')">Save student &amp; PIN</button> <span id="spMsg"></span>
+
+    <h3 style="margin-top:18px;font-size:.95rem">Teacher remark</h3>
+    <div class="row">
+      <div><label>Remark</label><input id="rmNote" placeholder="Good improvement in Mathematics."></div>
+      <div><label>By</label><input id="rmBy" placeholder="Class Teacher"></div>
+    </div>
+    <button onclick="postRec('/api/admin/remarks',{note:v('rmNote'),by_whom:v('rmBy')},'rmMsg')">Save remark</button> <span id="rmMsg"></span>
+  </div>
+
+  <h2>📥 Student submissions</h2>
+  <div class="card"><div id="subs">Loading…</div></div>
+
+  <h2>☎️ Admission enquiries</h2>
+  <div class="card"><div id="enqs">Loading…</div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const hdr=()=>({'Content-Type':'application/json','X-Admin-Key':$('key').value});
+
+async function loadAll(){
+  const r=await fetch('/api/admin/submissions',{headers:hdr()});
+  if(!r.ok){$('authMsg').innerHTML=' <span class="err">Invalid key.</span>';return}
+  $('authMsg').innerHTML=' <span class="ok">Unlocked ✓</span>';
+  $('panel').style.display='block';
+  renderSubs(await r.json());
+  const e=await fetch('/api/admin/enquiries',{headers:hdr()});
+  renderEnqs(await e.json());
+}
+function renderSubs(rows){
+  if(!rows.length){$('subs').textContent='No submissions yet.';return}
+  $('subs').innerHTML='<table><tr><th>#</th><th>Reg. No</th><th>Student</th><th>Class</th><th>Assignment</th><th>Files</th><th>When</th></tr>'+
+    rows.map(s=>`<tr><td>${s.id}</td><td><strong>${esc(s.reg_no||'—')}</strong></td><td>${esc(s.student_name)}</td><td>${esc(s.class)}</td>
+      <td>${esc(s.subject)} — ${esc(s.title)}</td>
+      <td>${s.files.map(f=>`<a href="#" onclick="dl('${f.stored_name}');return false">${esc(f.original_name)}</a>`).join('<br>')}</td>
+      <td>${s.submitted_at}</td></tr>`).join('')+'</table>';
+}
+function renderEnqs(rows){
+  if(!rows.length){$('enqs').textContent='No enquiries yet.';return}
+  $('enqs').innerHTML='<table><tr><th>#</th><th>Name</th><th>Phone</th><th>Message</th><th>When</th></tr>'+
+    rows.map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.phone)}</td><td>${esc(e.message)}</td><td>${e.created_at}</td></tr>`).join('')+'</table>';
+}
+async function dl(stored){
+  const r=await fetch('/api/admin/files/'+stored,{headers:{'X-Admin-Key':$('key').value}});
+  if(!r.ok){alert('Could not download file.');return}
+  const blob=await r.blob();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  const cd=r.headers.get('Content-Disposition')||'';
+  const m=cd.match(/filename="?([^";]+)"?/);
+  a.download=m?m[1]:stored;
+  a.click();
+}
+async function addAssignment(){
+  const body={class:$('aClass').value,subject:$('aSub').value,title:$('aTitle').value,description:$('aDesc').value,due_date:$('aDue').value};
+  const r=await fetch('/api/admin/assignments',{method:'POST',headers:hdr(),body:JSON.stringify(body)});
+  $('aMsg').innerHTML=r.ok?'<span class="ok">Posted ✓</span>':'<span class="err">'+(await r.json()).error+'</span>';
+}
+async function addNotice(){
+  const body={day:$('nDay').value,month:$('nMon').value.toUpperCase(),title:$('nTitle').value,body:$('nBody').value,tag:$('nTag').value.toUpperCase()};
+  const r=await fetch('/api/admin/notices',{method:'POST',headers:hdr(),body:JSON.stringify(body)});
+  $('nMsg').innerHTML=r.ok?'<span class="ok">Published ✓</span>':'<span class="err">'+(await r.json()).error+'</span>';
+}
+const v=id=>$(id).value;
+async function postRec(url,body,msgId){
+  body.reg_no=v('srReg');
+  if(!body.reg_no){$(msgId).innerHTML='<span class="err">Enter the registration number first.</span>';return}
+  const r=await fetch(url,{method:'POST',headers:hdr(),body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  $(msgId).innerHTML=r.ok?'<span class="ok">Saved ✓</span>':'<span class="err">'+(j.error||'Failed')+'</span>';
+}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+</script>
+</body>
+</html>
